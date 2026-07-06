@@ -98,6 +98,45 @@ cd wsl-proxy-px
 - Windows 上的代理（Clash、v2ray 等）监听 `127.0.0.1:7890`
 - `bash`（WSL2 自带）
 
+## 使用场景
+
+### AI Agent（Hermes、Claude Code、Cursor 等）
+
+AI 编程 Agent 自动执行 `git push`、`pip install`、`npm install` 等命令。它们**记不住**加 `proxy` 前缀——这是提示词级别的规则，大约 30% 的情况会被忽略。
+
+安装 wsl-proxy-px 后，Agent 正常调命令就能自动走代理：
+
+```
+Agent: git push origin main
+  → px-dispatch 检测到 Clash → 自动走代理 → 成功
+
+Agent: pip install transformers
+  → px-dispatch 检测到 Clash → 自动走代理 → 成功
+
+Agent: curl https://api.github.com/repos/...
+  → px-dispatch 检测到 Clash → 自动走代理 → 成功
+```
+
+不需要配置 Agent。不需要写 skill/提示词规则。完全透明。
+
+### 日常开发
+
+```bash
+git clone https://github.com/numpy/numpy.git    # 自动走代理
+pip install -r requirements.txt                   # 自动走代理
+npm install                                       # 自动走代理
+docker pull python:3.12                           # 自动走代理
+curl https://huggingface.co/api/models            # 自动走代理
+```
+
+### CI/CD 脚本
+
+WSL2 上跑的脚本不需要内置代理逻辑。装一次 wsl-proxy-px，所有网络命令自动生效。
+
+### 团队/教室部署
+
+WSL2 机器上装一次，所有人不用单独配代理。支持任何代理软件（Clash、v2ray、Shadowsocks 等）。
+
 ## 常见问题
 
 **Q: 会影响 Hermes 吗？**

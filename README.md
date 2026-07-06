@@ -108,6 +108,45 @@ cd wsl-proxy-px
 - A proxy on Windows (Clash, v2ray, etc.) listening on `127.0.0.1:7890`
 - `bash` (comes with all WSL2 distros)
 
+## Use Cases
+
+### AI Agent (Hermes, Claude Code, Cursor, etc.)
+
+AI coding agents run `git push`, `pip install`, `npm install` etc. automatically. They **can't remember** to add `proxy` prefixes — it's a prompt-level rule that gets ignored ~30% of the time.
+
+With wsl-proxy-px, the agent calls commands normally and they just work:
+
+```
+Agent: git push origin main
+  → px-dispatch detects Clash → proxy applied → success
+
+Agent: pip install transformers
+  → px-dispatch detects Clash → proxy applied → success
+
+Agent: curl https://api.github.com/repos/...
+  → px-dispatch detects Clash → proxy applied → success
+```
+
+No agent configuration needed. No skill/prompt rules needed. It's transparent.
+
+### Daily Development
+
+```bash
+git clone https://github.com/numpy/numpy.git    # auto-proxied
+pip install -r requirements.txt                   # auto-proxied
+npm install                                       # auto-proxied
+docker pull python:3.12                           # auto-proxied
+curl https://huggingface.co/api/models            # auto-proxied
+```
+
+### CI/CD Scripts
+
+Scripts that run in WSL2 don't need proxy logic baked in. Just install wsl-proxy-px on the runner and all network commands work automatically.
+
+### Classroom / Team Setup
+
+One-time install on WSL2 machines. Students/developers don't need to configure proxy per-tool. Works with any proxy software (Clash, v2ray, Shadowsocks, etc.).
+
 ## FAQ
 
 **Q: Will this break Hermes?**
