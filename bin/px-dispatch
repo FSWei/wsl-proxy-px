@@ -1,0 +1,80 @@
+#!/bin/bash
+# px-dispatch — universal proxy-transparent command wrapper
+#
+# This script is the core of wsl-proxy-px. It's symlinked under different
+# names (git, curl, wget, pip, npm, ...). When called, it:
+#   1. Reads its own filename to determine which command to run
+#   2. Detects if a local proxy is available (fast TCP check)
+#   3. Runs the real command with or without proxy env vars
+#
+# The user calls `git push` normally — this wrapper intercepts it
+# transparently and applies proxy only when available.
+#
+# Project: https://github.com/FSWei/wsl-proxy-px
+
+set -euo pipefail
+
+# ---------------------------------------------------------------------------
+# Configuration (can be overridden via env vars)
+# ---------------------------------------------------------------------------
+PX_PROXY_HOST="${PX_PROXY_HOST:-127.0.0.1}"
+PX_PROXY_PORT="${PX_PROXY_PORT:-7890}"
+PX_DETECT_TIMEOUT="${PX_DETECT_TIMEOUT:-1}"  # seconds
+
+# Domains that should NEVER go through proxy
+PX_NO_PROXY="${PX_NO_PROXY:-localhost,127.0.0.1,::1,10.0.0.0/8,192.168.0.0/16,172.16.0.0/12,.aliyuncs.com,.cn,.feishu.cn,.larksuite.com,.internal}"
+
+# ---------------------------------------------------------------------------
+# Resolve the real command (skip this wrapper and other wrappers in px dir)
+# ---------------------------------------------------------------------------
+# PX_SELF: resolved path (for finding our own directory to skip)
+# PX_NAME: invoked name (the symlink name, e.g. "git", "curl")
+PX_SELF="$(readlink -f "$0" 2>/dev/null || echo "$0")"
+PX_NAME="$(basename "$0")"  # Use $0, NOT readlink — we need the symlink name
+
+# Find the real binary: search PATH, skipping directories that contain
+# this wrapper (to avoid infinite loops).
+find_real_command() {
+    local name="$1"
+    local px_dir="$(dirname "$PX_SELF")"
+    local IFS=':'
+    for dir in $PATH; do
+        # Skip our wrapper directory
+        [ "$dir" = "$px_dir" ] && continue
+        [ "$dir" = "." ] && continue
+        local candidate="$dir/$name"
+        [ ! -x "$candidate" ] && continue
+        # Skip if candidate resolves to ourselves
+        local resolved="$(readlink -f "$candidate" 2>/dev/null || echo "$candidate")"
+        [ "$resolved" = "$PX_SELF" ] && continue
+        echo "$candidate"
+        return 0
+    done
+    echo "px: error: '$name' not found in PATH (excluding wrapper dir)" >&2
+    exit 127
+}
+
+REAL_CMD="$(find_real_command "$PX_NAME")"
+
+# ---------------------------------------------------------------------------
+# Proxy detection: fast TCP connect check
+# ---------------------------------------------------------------------------
+is_proxy_available() {
+    timeout "$PX_DETECT_TIMEOUT" bash -c \
+        "echo > /dev/tcp/$PX_PROXY_HOST/$PX_PROXY_PORT" 2>/dev/null
+}
+
+# ---------------------------------------------------------------------------
+# Execute: with or without proxy
+# ---------------------------------------------------------------------------
+if is_proxy_available; then
+    exec env \
+        http_proxy="http://$PX_PROXY_HOST:$PX_PROXY_PORT" \
+        HTTP_PROXY="http://$PX_PROXY_HOST:$PX_PROXY_PORT" \
+        https_proxy="http://$PX_PROXY_HOST:$PX_PROXY_PORT" \
+        HTTPS_PROXY="http://$PX_PROXY_HOST:$PX_PROXY_PORT" \
+        no_proxy="$PX_NO_PROXY" \
+        "$REAL_CMD" "$@"
+else
+    exec "$REAL_CMD" "$@"
+fi
