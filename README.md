@@ -104,9 +104,30 @@ cd wsl-proxy-px
 
 ## Requirements
 
-- WSL2 (any distro)
+- WSL2 with **mirrored networking mode** (see below)
 - A proxy on Windows (Clash, v2ray, etc.) listening on `127.0.0.1:7890`
 - `bash` (comes with all WSL2 distros)
+
+### WSL2 Mirrored Mode (required)
+
+wsl-proxy-px detects the proxy at `127.0.0.1:7890`. This only works when WSL2 uses **mirrored networking mode**, where WSL and Windows share the same network stack.
+
+Check your mode:
+```bash
+# In PowerShell (Windows):
+wsl --list --verbose
+# NetworkingMode should be "mirrored" in your .wslconfig
+```
+
+Enable mirrored mode — create or edit `%USERPROFILE%\.wslconfig`:
+```ini
+[wsl2]
+networkingMode=mirrored
+```
+
+Then restart WSL: `wsl --shutdown` in PowerShell.
+
+**Why mirrored?** In NAT mode, `127.0.0.1` inside WSL points to WSL itself, not Windows. You'd need the Windows host IP instead, which changes across machines. Mirrored mode makes `127.0.0.1` always reach Windows — the foundation that makes transparent proxy work.
 
 ## Use Cases
 

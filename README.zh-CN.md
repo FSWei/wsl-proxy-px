@@ -94,9 +94,30 @@ cd wsl-proxy-px
 
 ## 系统要求
 
-- WSL2（任意发行版）
+- WSL2 + **镜像网络模式**（见下方）
 - Windows 上的代理（Clash、v2ray 等）监听 `127.0.0.1:7890`
 - `bash`（WSL2 自带）
+
+### WSL2 镜像网络模式（必须）
+
+wsl-proxy-px 通过 `127.0.0.1:7890` 检测代理。这只有在 WSL2 使用**镜像网络模式（mirrored）**时才有效——WSL 和 Windows 共享网络栈。
+
+检查当前模式：
+```powershell
+# 在 PowerShell（Windows）中执行：
+wsl --list --verbose
+# .wslconfig 中 NetworkingMode 应为 "mirrored"
+```
+
+开启镜像模式——创建或编辑 `%USERPROFILE%\.wslconfig`：
+```ini
+[wsl2]
+networkingMode=mirrored
+```
+
+然后重启 WSL：在 PowerShell 中执行 `wsl --shutdown`。
+
+**为什么必须镜像模式？** NAT 模式下，WSL 内的 `127.0.0.1` 指向 WSL 自身，连不到 Windows。你需要用 Windows 宿主 IP，但这个 IP 在不同机器上会变。镜像模式让 `127.0.0.1` 始终能到达 Windows——这是透明代理的基础。
 
 ## 使用场景
 
